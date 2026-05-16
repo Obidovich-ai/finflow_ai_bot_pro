@@ -1,0 +1,36 @@
+from database import session, User, Expense
+from payments import send_invoice
+
+# 1. Menyu tugmasini qo'shish (get_main_keyboard funksiyasiga)
+# builder.add(types.KeyboardButton(text="💳 Hisobni to'ldirish"))
+
+# 2. To'lov tugmasi bosilganda
+@dp.message(F.text == "💳 Hisobni to'ldirish")
+async def top_up_balance(message: types.Message):
+    await message.answer("Qancha miqdorda to'ldirmoqchisiz? (Masalan: 50000)")
+
+# 3. Summa yozilganda invoys chiqarish
+@dp.message(lambda m: m.text.isdigit())
+async def process_payment_amount(message: types.Message):
+    amount = int(message.text)
+    if amount >= 1000: # Minimal to'lov 1000 so'm
+        await send_invoice(message, amount)
+    else:
+        await message.answer("Minimal to'lov miqdori 1000 so'm.")
+
+# 4. To'lov muvaffaqiyatli o'tganini tasdiqlash
+@dp.pre_checkout_query()
+async def pre_checkout_query_handler(query: types.PreCheckoutQuery):
+    await query.answer(ok=True)
+
+@dp.message(F.successful_payment)
+async def successful_payment_handler(message: types.Message):
+    # To'lov summasini olish (tiyindan so'mga o'tkazish)
+    amount = message.successful_payment.total_amount / 100
+    
+    # Bazada balansni yangilash
+    user = session.query(User).filter_by(telegram_id=message.from_user.id).first()
+    user.balance += amount
+    session.commit()
+    
+    await message.answer(f"✅ To'lov muvaffaqiyatli! Hisobingizga {amount} so'm qo'shildi.\nJoriy balans: {user.balance} so'm.")

@@ -1,0 +1,24 @@
+from aiogram import types
+
+import os
+
+# Kodning tepasiga qo'shing
+TOKEN = os.getenv("BOT_TOKEN")
+PAYMENT_TOKEN = os.getenv("PAYMENT_TOKEN")
+
+PAYMENT_TOKEN = import os
+
+
+async def send_invoice(message: types.Message, amount: int):
+    # Telegram orqali to'lov invoysini yuborish
+    prices = [types.LabeledPrice(label="Balansni to'ldirish", amount=amount * 100)] # Summa tiyinlarda (100 = 1 so'm)
+    
+    await message.answer_invoice(
+        title="FinFlow Balans",
+        description=f"Hisobingizni {amount} so'mga to'ldirish",
+        payload="internal_balance_update",
+        provider_token=PAYMENT_TOKEN,
+        currency="UZS",
+        prices=prices,
+        start_parameter="balance_update"
+    )

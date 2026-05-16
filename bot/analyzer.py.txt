@@ -1,0 +1,82 @@
+from database import session, Expense, User
+from sqlalchemy import func
+import datetime from analyzer import FinAnalyzer
+
+class FinAnalyzer:
+    @staticmethod
+    def get_weekly_stats(telegram_id):
+        # 1. Foydalanuvchini topamiz
+        user = session.query(User).filter_by(telegram_id=telegram_id).first()
+        if not user:
+            return "Ma'lumot topilmadi."
+
+        # 2. Oxirgi 7 kunlik xarajatlarni olamiz
+        one_week_ago = datetime.datetime.utcnow() - datetime.timedelta(days=7)
+        expenses = session.query(
+            Expense.category, func.sum(Expense.amount)
+        ).filter(
+            Expense.user_id == user.id,
+            Expense.date >= one_week_ago
+        ).group_by(Expense.category).all()
+
+        if not expenses:
+            return "Oxirgi haftada hali xarajatlar kiritilmagan. AI tahlil uchun ko'proq ma'lumot kerak."
+
+        # 3. Tahlil qilish
+        total_sum = sum(e[1] for e in expenses)
+        report = f"📊 **Haftalik tahlil:**\n\n"
+        report += f"💰 Jami xarajat: {total_sum} so'm\n"
+        report += "---------------------------\n"
+
+        max_cat = ""
+        max_amount = 0
+
+        for cat, amt in expenses:
+            percentage = (amt / total_sum) * 100
+            report += f"🔹 {cat}: {amt} so'm ({percentage:.1f}%)\n"
+            if amt > max_amount:
+                max_amount = amt
+                max_cat = cat
+
+        # 4. AI Maslahati (Mantiqiy xulosa)
+        report += "\n🤖 **AI maslahati:**\n"
+        if max_amount > (total_sum * 0.5):
+            report += f"⚠️ Sizning xarajatlaringizning yarmidan ko'pi **{max_cat}** uchun sarflanmoqda. Bu sohada tejamkor bo'lishni tavsiya qilaman."
+        else:
+            report += "✅ Xarajatlaringiz yaxshi taqsimlangan. Shunday davom eting!"
+
+        return report
+@dp.message(F.text == "📊 AI Tahlil")
+    async def show_ai_analysis(message: types.Message):
+        await message.answer("🔄 AI ma'lumotlarni tahlil qilmoqda, iltimos kuting...")
+        
+        # Analyzer'dan hisobotni olish
+        report = FinAnalyzer.get_weekly_stats(message.from_user.id)
+        
+        await message.answer(report, parse_mode="Markdown")
+    ```
+
+---
+
+### 3-bosqich: GitHub'da saqlash (Commit)
+
+1.  `analyzer.py` faylini saqlang.
+2.  `main.py` ni yangilab saqlang.
+3.  **Source Control** bo'limiga o'ting, xabar yozing (masalan: "AI Analyzer qo'shildi") va **Commit & Push** qiling.
+
+---
+
+### Loyihaning hozirgi holati (100% ga yaqinlashyapmiz)
+
+| Funksiya | Holati |
+| :--- | :--- |
+| Bot ochish (@BotFather) | ✅ Tayyor |
+| Foydalanuvchini eslab qolish (Database) | ✅ Tayyor |
+| Xarajatlarni saqlash | ✅ Tayyor |
+| **AI tahlil va maslahat** | ✅ **Hozir qo'shildi** |
+| To'lov tizimi (Click/Payme) | ⏳ Keyingi qadam |
+
+### 💡 Nima uchun bu "Aqlli tizim" deyiladi?
+Chunki u shunchaki raqamlarni ko'rsatmaydi. U xarajatlarning foizini hisoblaydi, eng ko'p pul sarflangan sohani topadi va foydalanuvchiga **shaxsiy tavsiya** beradi.
+
+**Fayllarni alohida-alohida yaratib, Commit qila oldingizmi?** Agar hammasi joyida bo'lsa, oxirgi bosqich — **to'lov tizimiga** o'tamiz!
